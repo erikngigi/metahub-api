@@ -130,3 +130,41 @@ class TenraiAnimeSearchResponse(TenraiModel):
 
     pagination: TenraiPagination | None = None
     data: list[TenraiAnimeSearchItem] = Field(default_factory=list)
+
+
+class TenraiEpisodePagination(BaseModel):
+    """Pagination metadata returned by Tenrai episode search endpoints."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    last_visible_page: int | None = None
+    has_next_page: bool | None = None
+
+
+class TenraiAnimeEpisodeItem(BaseModel):
+    """One episode record from ``data`` in a Tenrai episode search response."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    mal_id: int
+    url: str | None = None
+    title: str | None = None
+    title_japanese: str | None = None
+    title_romanji: str | None = None
+    duration: int | None = None
+    aired: str | None = None
+    score: float | None = None
+    filler: bool | None = None
+    recap: bool | None = None
+    synopsis: str | None = None
+    replies: int | None = None
+    forum_url: str | None = None
+
+
+class TenraiAnimeEpisodesResponse(BaseModel):
+    """Top-level response envelope for Tenrai anime episode search."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    pagination: TenraiEpisodePagination | None = None
+    data: list[TenraiAnimeEpisodeItem] = Field(default_factory=list)

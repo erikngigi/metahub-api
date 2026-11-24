@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import ClassVar
 
-from app.models.domain.anime import AnimeSearchResult, AnimeType
+from app.models.domain.anime import AnimeEpisodesItemResponse, AnimeSearchResult, AnimeType
 from app.models.domain.media import Media, MediaType
 from app.models.domain.search_result import SearchResult
 
@@ -55,7 +55,13 @@ class BaseAnimeProvider(ABC):
         *,
         anime_type: AnimeType | None = None,
         type_exclude: Sequence[AnimeType] | None = None,
-    ) -> list[AnimeSearchResult]:
+    ) -> AnimeSearchResult:
         """Search anime titles from the provider."""
+
+        ...
+
+    @abstractmethod
+    async def get_anime_episodes(self, mal_id: int) -> AnimeEpisodesItemResponse:
+        """Fetch episodes for an anime title by it provider/MAL identifier."""
 
         ...

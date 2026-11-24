@@ -64,9 +64,9 @@ class SortDirection(str, Enum):
 class SearchPagination(BaseModel):
     """Pagination metadata for an anime search response."""
 
-    current_page: int | None = None
     last_visible_page: int | None = None
     has_next_page: bool = False
+    current_page: int | None = None
     count: int | None = None
     total: int | None = None
     per_page: int | None = None
@@ -115,6 +115,7 @@ class AnimeSearchResult(BaseModel):
     default_title: str
     english_title: str | None = None
     anime_type: AnimeType | None = None
+    plot: str | None = None
     year: int | None = None
     poster_url: str | None = None
 
@@ -126,59 +127,35 @@ class AnimeSearchPage(BaseModel):
     results: list[AnimeSearchResult] = Field(default_factory=list)
 
 
-class AnimeEpisode(BaseModel):
-    """An episode or part belonging to an anime entry."""
+class AnimeEpisodePagination(BaseModel):
+    """Pagination metadata for an anime episode search response."""
 
-    source: str
-    episode_id: str | int
-    number: int | None = None
-    season_number: int | None = None
-    title: str | None = None
-    air_date: date | None = None
-    duration_minutes: int | None = None
-    rating: float | None = None
-    is_filler: bool | None = None
-    is_recap: bool | None = None
+    last_visible_page: int | None = None
+    has_next_page: bool = False
 
 
-class Anime(BaseModel):
+class AnimeEpisodeItem(BaseModel):
     """Full domain model for an anime title (series, movie, OVA, ONA, special, etc.)."""
 
     # --- Provenance ---
     source: str
-    source_id: str | int
-    external_ids: dict[str, str | int] = Field(default_factory=dict)
+    episode_mal_id: str | int
 
     # --- Titles ---
     title: str
-    original_title: str | None = None
-    alternative_titles: list[str] = Field(default_factory=list)
+    alternative_title: str | None = None
 
     # --- Classification & Schedule ---
-    anime_type: AnimeType | None = None
-    status: AnimeStatus | None = None
-    airing_season: AiringSeason | None = None
-    year: int | None = None
-    end_year: int | None = None
-    start_date: date | None = None
-    end_date: date | None = None
-
-    # --- Counts & Runtime ---
-    episode_count: int | None = None
-    runtime_minutes: int | None = None
+    aired: str
+    is_filler: bool | None = None
+    is_recap: bool | None = None
 
     # --- Descriptive Data ---
-    plot: str | None = None
-    genres: list[str] = Field(default_factory=list)
-    studios: list[str] = Field(default_factory=list)
-    source_material: str | None = None
-    rating: float | None = None
-    poster_url: str | None = None
-    is_adult: bool | None = None
+    synopsis: str | None = None
 
 
-class AnimeEpisodesResponse(BaseModel):
+class AnimeEpisodesItemResponse(BaseModel):
     """An anime title paired with its known episodes."""
 
-    anime: Anime
-    episodes: list[AnimeEpisode] = Field(default_factory=list)
+    pagination: AnimeEpisodePagination
+    results: list[AnimeEpisodeItem] = Field(default_factory=list)

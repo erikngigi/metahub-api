@@ -28,14 +28,14 @@ from app.mappers import tenrai_mapper
 from app.models.domain.anime import (
     DEFAULT_ORDER_BY,
     DEFAULT_PAGE_SIZE,
-    AnimeEpisodesResponse,
+    AnimeEpisodesItemResponse,
     AnimeSearchPage,
     AnimeSearchQuery,
     AnimeSearchResult,
     AnimeType,
 )
 from app.models.domain.search_result import SearchResult
-from app.models.raw.tenrai import TenraiAnimeSearchResponse
+from app.models.raw.tenrai import TenraiAnimeEpisodesResponse, TenraiAnimeSearchResponse
 from app.providers.base import BaseProvider
 
 logger = logging.getLogger(__name__)
@@ -83,6 +83,7 @@ class TenraiProvider(BaseProvider):
         order_by: str | None = DEFAULT_ORDER_BY,
         sort: str | None = None,
     ) -> AnimeSearchPage:
+        """Fetch anime details for a given title."""
 
         query = AnimeSearchQuery(
             title=title,
@@ -99,6 +100,12 @@ class TenraiProvider(BaseProvider):
         results = tenrai_mapper.map_search_response(raw)
 
         return results
+
+    async def get_anime_episodes(self, mal_id: int) -> AnimeEpisodesItemResponse:
+        """Fetch episodes for a given Tenrai/MAL anime identifier."""
+        data = await self._fetch(f"/anime/{mal_id}/episodes")
+        raw = await self._validate(TenraiAnimeEpisodesResponse, data, "get_anime_episodes")
+        return tenrai_mapper.map_anime_episodes_response(raw)
 
     async def get_details(self, provider_id: str):
         """Fetch full anime details for a provider-specific identifier."""

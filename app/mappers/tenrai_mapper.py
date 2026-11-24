@@ -7,14 +7,14 @@ Pipeline position:
     models/raw/tenrai -> tenrai_mapper (this file) -> models/domain
 """
 
-from datetime import date
-from pickle import NONE
+from datetime import date, datetime
 
 from app.exceptions.errors import ProviderBadResponse
 from app.models.domain.anime import (
     AiringSeason,
-    Anime,
-    AnimeEpisodesResponse,
+    AnimeEpisodeItem,
+    AnimeEpisodePagination,
+    AnimeEpisodesItemResponse,
     AnimeSearchPage,
     AnimeSearchResult,
     AnimeStatus,
@@ -23,8 +23,11 @@ from app.models.domain.anime import (
 )
 from app.models.domain.search_result import SearchResult
 from app.models.raw.tenrai import (
+    TenraiAnimeEpisodeItem,
+    TenraiAnimeEpisodesResponse,
     TenraiAnimeSearchItem,
     TenraiAnimeSearchResponse,
+    TenraiEpisodePagination,
     TenraiNamedResource,
     TenraiPagination,
 )
@@ -66,6 +69,17 @@ def _parse_date(value: str | None) -> date | None:
     date_part = cleaned[:10]
     try:
         return date.fromisoformat(date_part)
+    except ValueError:
+        return None
+
+
+def _parse_dmy_date(value: str | None) -> date | None:
+    """Parse a ``dd-mm-yy`` date string into ``date``, or return ``None``."""
+    cleaned = _clean(value)
+    if not cleaned:
+        return None
+    try:
+        return datetime.strptime(cleaned, "%d-%m-%y").date()
     except ValueError:
         return None
 
@@ -138,6 +152,15 @@ def _pick_title(item: TenraiAnimeSearchItem) -> str | None:
     return None
 
 
+def _pick_episode_title(item: TenraiAnimeEpisodeItem) -> str | None:
+    """Choose the primary display title from Tenrai's episode title fields."""
+    for candidate in (item.title, item.title_romanji, item.title_japanese):
+        cleaned = _clean(candidate)
+        if cleaned:
+            return cleaned
+    return None
+
+
 def _pick_year(item: TenraiAnimeSearchItem) -> int | None:
     """Resolve the release/air year from ``year``, ``aired.from_``, or ``aired.prop``."""
     if item.year is not None:
@@ -150,7 +173,7 @@ def _pick_year(item: TenraiAnimeSearchItem) -> int | None:
     return None
 
 
-def _map_pagination(pagination: TenraiPagination | None) -> SearchPagination | None:
+def _map_search_pagination(pagination: TenraiPagination | None) -> SearchPagination | None:
     """Convert raw ``TenraiPagination`` into ``SearchPagination``."""
     if pagination is None:
         return None
@@ -186,76 +209,64 @@ def map_search_item(item: TenraiAnimeSearchItem) -> AnimeSearchResult | None:
         anime_type=_map_media_type(item.type),
         default_title=title,
         english_title=english_title,
+        plot=_clean(item.synopsis),
         year=_pick_year(item),
         poster_url=_poster_url(item),
     )
 
 
-def map_search_response(response: TenraiAnimeSearchResponse) -> list[AnimeSearchResult]:
+def map_search_response(response: TenraiAnimeSearchResponse) -> AnimeSearchPage:
     """Convert a ``TenraiAnimeSearchResponse`` into ``AnimeSearchPage`` items."""
     results = [mapped for item in response.data if (mapped := map_search_item(item)) is not None]
 
-    return AnimeSearchPage(pagination=_map_pagination(response.pagination), results=results)
+    return AnimeSearchPage(pagination=_map_search_pagination(response.pagination), results=results)
 
 
-# ---------- Details ----------
+# ---------- Anime Episode Details ----------
 
 
-def map_movie_details(raw: TenraiAnimeSearchItem) -> AnimeEpisodesResponse:
-    """Convert a Tenrai item into a ``Movie`` domain model."""
-    title = _pick_title(raw)
-    if not title:
-        raise ProviderBadResponse(PROVIDER_NAME, "movie details missing title")
+def _map_anime_episodes_pagination(pagination: TenraiEpisodePagination | None) -> AnimeEpisodePagination:
+    """Convert raw ``TenraiEpisodePagination`` into ``AnimeEpisodePagination``."""
+    if pagination is None:
+        return AnimeEpisodePagination()
 
-    original_title = _clean(raw.title_japanese) or _clean(raw.title_english)
-    if original_title == title:
-        original_title = None
-
-    return Anime(
-        source=PROVIDER_NAME,
-        source_id=str(raw.mal_id),
-        title=title,
-        original_title=original_title,
-        year=_pick_year(raw),
-        plot=_clean(raw.synopsis),
-        genres=_genre_names(raw.genres),
-        rating=_rating(raw.score),
-        poster_url=_poster_url(raw),
+    return AnimeEpisodePagination(
+        last_visible_page=pagination.last_visible_page,
+        has_next_page=bool(pagination.has_next_page),
     )
 
 
-def map_series_details(raw: TenraiAnimeSearchItem) -> AnimeEpisodesResponse:
-    """Convert a Tenrai item into a ``Series`` domain model."""
-    title = _pick_title(raw)
+def map_anime_episodes(raw: TenraiAnimeEpisodeItem) -> AnimeEpisodeItem | None:
+    """Convert one raw anime episode search item into a ``AnimeSearchResult``, or ``None``."""
+
+    title = _pick_episode_title(raw)
+
     if not title:
-        raise ProviderBadResponse(PROVIDER_NAME, "series details missing title")
+        return None
 
-    original_title = _clean(raw.title_japanese) or _clean(raw.title_english)
-    if original_title == title:
-        original_title = None
+    episode_aired_date = _parse_date(raw.aired)
 
-    normalized_status = (_clean(raw.status) or "").lower()
-    has_ended = normalized_status in _ENDED_STATUSES
-    end_year = _parse_year(raw.aired.to if raw.aired else None) if has_ended else None
+    if episode_aired_date is None:
+        return None
 
-    return Anime(
+    return AnimeEpisodeItem(
         source=PROVIDER_NAME,
-        source_id=str(raw.mal_id),
+        episode_mal_id=int(raw.mal_id),
         title=title,
-        original_title=original_title,
-        year=_pick_year(raw),
-        plot=_clean(raw.synopsis),
-        episode_count=raw.episodes or None,
-        genres=_genre_names(raw.genres),
-        rating=_rating(raw.score),
-        poster_url=_poster_url(raw),
-        end_year=end_year,
-        status=_map_status(raw.status),
+        alternative_title=_clean(raw.title_romanji),
+        aired=str(episode_aired_date),
+        is_filler=bool(raw.filler),
+        is_recap=bool(raw.recap),
+        synopsis=_clean(raw.synopsis),
     )
 
 
-def to_media(raw: TenraiAnimeSearchItem) -> AnimeType:
-    """Convert a Tenrai item into ``Movie`` or ``Series`` based on ``raw.type``."""
-    if _map_media_type(raw.type) is AnimeType.MOVIE:
-        return map_movie_details(raw)
-    return map_series_details(raw)
+def map_anime_episodes_response(response: TenraiAnimeEpisodesResponse) -> AnimeEpisodesItemResponse:
+    """Convert a ``TenraiAnimeEpisodesResponse`` into ``AnimeEpisodesItemResponse`` items."""
+
+    results = [mapped for item in response.data if (mapped := map_anime_episodes(item)) is not None]
+
+    return AnimeEpisodesItemResponse(
+        pagination=_map_anime_episodes_pagination(response.pagination),
+        results=results,
+    )
