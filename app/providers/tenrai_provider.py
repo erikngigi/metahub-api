@@ -1,0 +1,93 @@
+"""Tenrai adapter: calls the Tenrai v2 API and returns domain models.
+
+This is the only module that knows Tenrai's URLs and parameters. It fetches JSON,
+validates it into ``models/raw/tenrai`` shapes, and hands them to ``tenrai_mapper``.
+
+Pipeline position:
+    controller -> TenraiProvider (this file) -> HttpClient -> Tenrai
+                                           -> tenrai_mapper -> domain models
+
+Errors:
+    Everything raised is a ``ProviderError`` subclass. Tenrai reports problems
+    with real HTTP status codes, which ``HttpClient`` already translates, so no
+    error-text parsing is needed here.
+"""
+
+import asyncio
+import logging
+from collections.abc import Sequence
+from enum import Enum
+from typing import Any, TypeVar
+
+from pydantic import BaseModel, SecretStr, ValidationError
+
+from app.core.config import Settings
+from app.core.http_client import HttpClient
+from app.exceptions.errors import ProviderAuthError, ProviderBadResponse, ProviderNotFound
+from app.mappers import tenrai_mapper
+from app.models.domain.anime import AnimeEpisodesResponse, AnimeSearchResult, AnimeType
+from app.models.domain.search_result import SearchResult
+from app.models.raw.tenrai import TenraiAnimeSearchResponse
+from app.providers.base import BaseProvider
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar("T", bound=BaseModel)
+
+DEFAULT_TYPE_EXCLUDE = "special,ona,music,cm,pv,tv_special"
+
+
+class TenraiProvider(BaseProvider):
+    name = "tenrai"
+
+    def __init__(self, http: HttpClient, settings: Settings) -> None:
+        self._http = http
+        self._base_url = (settings.tenrai_base_url or "").rstrip("/")
+
+    # ---------- Internals ----------
+    async def _fetch(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        query = {k: v for k, v in (params or {}).items() if v is not None}
+
+        if not self._base_url:
+            raise ProviderAuthError(self.name, "tenrai_base_url is not configured")
+
+        data = await self._http.get_json(self.name, f"{self._base_url}{path}", params=query)
+        if not isinstance(data, dict):
+            raise ProviderBadResponse(self.name, "expected a JSON object")
+        return data
+
+    async def _validate(self, model: type[T], data: dict[str, Any], what: str) -> T:
+        try:
+            return model.model_validate(data)
+        except ValidationError as exc:
+            raise ProviderBadResponse(self.name, f"unexpected {what} payload") from exc
+
+    # ---------- Public API ----------
+
+    async def search(
+        self, title: str, *, anime_type: AnimeType | None = None, type_exclude: Sequence[AnimeType | str] | None = None
+    ) -> list[AnimeSearchResult]:
+
+        path, extra = "/anime", {}
+
+        params: dict[str, Any] = {
+            "q": title,
+            "include_adult": "false",
+            "type": anime_type.value if isinstance(anime_type, Enum) else anime_type,
+            "type_exclude": (
+                ",".join(t.value if isinstance(t, Enum) else str(t) for t in type_exclude)
+                if type_exclude is not None
+                else DEFAULT_TYPE_EXCLUDE
+            ),
+            **extra,
+        }
+
+        data = await self._fetch(path, params)
+        raw = await self._validate(TenraiAnimeSearchResponse, data, "search")
+        results = tenrai_mapper.map_search_response(raw)
+
+        return results
+
+    async def get_details(self, provider_id: str):
+        """Fetch full anime details for a provider-specific identifier."""
+        raise NotImplementedError("Tenrai get_details is not implemented yet")

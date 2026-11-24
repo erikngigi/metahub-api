@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.http_client import HttpClient
 from app.core.logging import setup_logging
 from app.exceptions.handlers import register_exception_handlers
+from app.providers.tenrai_provider import TenraiProvider
 from app.providers.tmdb_provider import TmdbProvider
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ async def lifespan(app: FastAPI):
 
     http = HttpClient(settings)
     # providers = [TmdbProvider(http, settings), TvmazeProvider(http, settings)]
-    providers = [TmdbProvider(http, settings)]
+    providers = [TmdbProvider(http, settings), TenraiProvider(http, settings)]
 
     for provider in providers:
         if not provider.is_configured:
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
                 openapi_url=app.openapi_url,
                 title=f"{settings.app_name} - Docs",
                 swagger_favicon_url="/static/favicon.ico",
+                swagger_ui_parameters={"defaultModelsExpandDepth": -1},
             )
 
     return app

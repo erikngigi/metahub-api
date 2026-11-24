@@ -7,6 +7,7 @@ from fastapi import Depends, Query, Request
 
 from app.core.http_client import HttpClient
 from app.exceptions.errors import ProviderNotFound
+from app.models.domain.anime import AnimeType
 from app.models.domain.media import MediaType
 from app.providers.base import BaseProvider
 from app.validators.common import MAX_QUERY_LENGTH, sanitize_query, validate_year
@@ -29,12 +30,12 @@ def get_providers(request: Request) -> list[BaseProvider]:
 
 @dataclass(frozen=True)
 class SearchParams:
-    """Validated query parameters for title search endpoints[cite: 2].
+    """Validated query parameters for title search endpoints.
 
     Attributes:
-        title: Sanitized search query string[cite: 2].
-        year: Validated release or air year, or ``None``[cite: 2].
-        media_type: Optional media type filter[cite: 2].
+        title: Sanitized search query string.
+        year: Validated release or air year, or ``None``.
+        media_type: Optional media type filter.
     """
 
     title: str
@@ -53,6 +54,28 @@ def get_search_params(
         title=sanitize_query(title),
         year=validate_year(year),
         media_type=media_type,
+    )
+
+
+@dataclass(frozen=True)
+class AnimeSearchParams:
+    """Validated query parameters for anime search endpoints."""
+
+    title: str
+    anime_type: AnimeType | None
+    type_exclude: list[AnimeType] | None
+
+
+def get_anime_search_params(
+    title: Annotated[str, Query(min_length=1, max_length=MAX_QUERY_LENGTH)],
+    anime_type: Annotated[str | None, Query()] = None,
+    type_exclude: Annotated[list[AnimeType] | None, Query()] = None,
+) -> AnimeSearchParams:
+    """Dependency for anime search endpoints."""
+    return AnimeSearchParams(
+        title=sanitize_query(title),
+        anime_type=anime_type,
+        type_exclude=type_exclude,
     )
 
 
