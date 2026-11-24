@@ -8,10 +8,18 @@ models stay focused while anime can represent formats (TV, movie, OVA, ONA,
 specials, PVs, etc.) and anime-specific metadata cleanly.
 """
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from enum import Enum
+from typing import Any
 
 from pydantic import BaseModel, Field
+
+DEFAULT_PAGE_SIZE = 100
+DEFAULT_SORT = "asc"
+DEFAULT_ORDER_BY = "mal_id"
+DEFAULT_TYPE_EXCLUDE = "special,ona,music,cm,pv,tv_special"
 
 
 class AnimeType(str, Enum):
@@ -46,16 +54,76 @@ class AiringSeason(str, Enum):
     FALL = "fall"
 
 
+class SortDirection(str, Enum):
+    """Sort direction for animes."""
+
+    ASC = "asc"
+    DESC = "desc"
+
+
+class SearchPagination(BaseModel):
+    """Pagination metadata for an anime search response."""
+
+    current_page: int | None = None
+    last_visible_page: int | None = None
+    has_next_page: bool = False
+    count: int | None = None
+    total: int | None = None
+    per_page: int | None = None
+
+
+class AnimeSearchQuery(BaseModel):
+    """Internal representation of anime search arguments and query params."""
+
+    title: str
+    anime_type: AnimeType | None = None
+    type_exclude: Sequence[AnimeType | str] | None = None
+    page: int | None = None
+    limit: int = DEFAULT_PAGE_SIZE
+    order_by: str | None = DEFAULT_ORDER_BY
+    sort: str | None = None
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+    def to_params(self) -> dict[str, Any]:
+        """Convert the query fields into HTTP query parameters."""
+        params: dict[str, Any] = {
+            "q": self.title,
+            "include_adult": "false",
+            "type": self.anime_type.value if isinstance(self.anime_type, Enum) else self.anime_type,
+            "type_exclude": (
+                ",".join(t.value if isinstance(t, Enum) else str(t) for t in self.type_exclude)
+                if self.type_exclude is not None
+                else DEFAULT_TYPE_EXCLUDE
+            ),
+            "limit": self.limit,
+            **self.extra,
+        }
+        if self.page is not None:
+            params["page"] = self.page
+        if self.order_by:
+            params["order_by"] = self.order_by
+        if self.sort:
+            params["sort"] = self.sort
+        return params
+
+
 class AnimeSearchResult(BaseModel):
     """Lightweight candidate match from an anime title search."""
 
     source: str
     source_id: str | int
-    title: str
-    original_title: str | None = None
+    default_title: str
+    english_title: str | None = None
     anime_type: AnimeType | None = None
     year: int | None = None
     poster_url: str | None = None
+
+
+class AnimeSearchPage(BaseModel):
+    """Paginated search results returned by a search query."""
+
+    pagination: SearchPagination | None = None
+    results: list[AnimeSearchResult] = Field(default_factory=list)
 
 
 class AnimeEpisode(BaseModel):

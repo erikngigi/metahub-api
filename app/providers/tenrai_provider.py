@@ -25,7 +25,15 @@ from app.core.config import Settings
 from app.core.http_client import HttpClient
 from app.exceptions.errors import ProviderAuthError, ProviderBadResponse, ProviderNotFound
 from app.mappers import tenrai_mapper
-from app.models.domain.anime import AnimeEpisodesResponse, AnimeSearchResult, AnimeType
+from app.models.domain.anime import (
+    DEFAULT_ORDER_BY,
+    DEFAULT_PAGE_SIZE,
+    AnimeEpisodesResponse,
+    AnimeSearchPage,
+    AnimeSearchQuery,
+    AnimeSearchResult,
+    AnimeType,
+)
 from app.models.domain.search_result import SearchResult
 from app.models.raw.tenrai import TenraiAnimeSearchResponse
 from app.providers.base import BaseProvider
@@ -34,10 +42,10 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
-DEFAULT_TYPE_EXCLUDE = "special,ona,music,cm,pv,tv_special"
-
 
 class TenraiProvider(BaseProvider):
+    """Anime provider backed by the Tenrai search endpoint."""
+
     name = "tenrai"
 
     def __init__(self, http: HttpClient, settings: Settings) -> None:
@@ -65,24 +73,28 @@ class TenraiProvider(BaseProvider):
     # ---------- Public API ----------
 
     async def search(
-        self, title: str, *, anime_type: AnimeType | None = None, type_exclude: Sequence[AnimeType | str] | None = None
-    ) -> list[AnimeSearchResult]:
+        self,
+        title: str,
+        *,
+        anime_type: AnimeType | None = None,
+        type_exclude: Sequence[AnimeType | str] | None = None,
+        page: int | None = None,
+        limit: int = DEFAULT_PAGE_SIZE,
+        order_by: str | None = DEFAULT_ORDER_BY,
+        sort: str | None = None,
+    ) -> AnimeSearchPage:
 
-        path, extra = "/anime", {}
+        query = AnimeSearchQuery(
+            title=title,
+            anime_type=anime_type,
+            type_exclude=type_exclude,
+            page=page,
+            limit=limit,
+            order_by=order_by,
+            sort=sort,
+        )
 
-        params: dict[str, Any] = {
-            "q": title,
-            "include_adult": "false",
-            "type": anime_type.value if isinstance(anime_type, Enum) else anime_type,
-            "type_exclude": (
-                ",".join(t.value if isinstance(t, Enum) else str(t) for t in type_exclude)
-                if type_exclude is not None
-                else DEFAULT_TYPE_EXCLUDE
-            ),
-            **extra,
-        }
-
-        data = await self._fetch(path, params)
+        data = await self._fetch("/anime", query.to_params())
         raw = await self._validate(TenraiAnimeSearchResponse, data, "search")
         results = tenrai_mapper.map_search_response(raw)
 

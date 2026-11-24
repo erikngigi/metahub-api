@@ -15,15 +15,18 @@ from app.models.domain.anime import (
     AiringSeason,
     Anime,
     AnimeEpisodesResponse,
+    AnimeSearchPage,
     AnimeSearchResult,
     AnimeStatus,
     AnimeType,
+    SearchPagination,
 )
 from app.models.domain.search_result import SearchResult
 from app.models.raw.tenrai import (
     TenraiAnimeSearchItem,
     TenraiAnimeSearchResponse,
     TenraiNamedResource,
+    TenraiPagination,
 )
 
 PROVIDER_NAME = "tenrai"
@@ -116,14 +119,22 @@ def _map_status(status: str | None) -> AnimeStatus | None:
 
 def _pick_title(item: TenraiAnimeSearchItem) -> str | None:
     """Choose the primary display title from Tenrai's title fields."""
+    for entry in item.titles:
+        if entry.type == "Default":
+            cleaned = _clean(entry.title)
+            if cleaned:
+                return cleaned
+
     for candidate in (item.title, item.title_english, item.title_japanese):
         cleaned = _clean(candidate)
         if cleaned:
             return cleaned
+
     for entry in item.titles:
         cleaned = _clean(entry.title)
         if cleaned:
             return cleaned
+
     return None
 
 
@@ -139,34 +150,52 @@ def _pick_year(item: TenraiAnimeSearchItem) -> int | None:
     return None
 
 
+def _map_pagination(pagination: TenraiPagination | None) -> SearchPagination | None:
+    """Convert raw ``TenraiPagination`` into ``SearchPagination``."""
+    if pagination is None:
+        return None
+
+    items = pagination.items
+    return SearchPagination(
+        current_page=pagination.current_page,
+        last_visible_page=pagination.last_visible_page,
+        has_next_page=bool(pagination.has_next_page),
+        count=items.count if items else None,
+        total=items.count if items else None,
+        per_page=items.per_page if items else None,
+    )
+
+
 # ---------- Search ----------
 
 
 def map_search_item(item: TenraiAnimeSearchItem) -> AnimeSearchResult | None:
-    """Convert one raw anime search item into a ``SearchResult``, or ``None``."""
+    """Convert one raw anime search item into a ``AnimeSearchResult``, or ``None``."""
     title = _pick_title(item)
     if not title:
         return None
 
-    original_title = _clean(item.title_japanese) or _clean(item.title_english)
-    if original_title == title:
-        original_title = None
+    english_title = _clean(item.title_english)
+
+    if not english_title:
+        english_title = None
 
     return AnimeSearchResult(
         source=PROVIDER_NAME,
         source_id=str(item.mal_id),
         anime_type=_map_media_type(item.type),
-        title=title,
-        original_title=original_title,
+        default_title=title,
+        english_title=english_title,
         year=_pick_year(item),
         poster_url=_poster_url(item),
     )
 
 
-def map_search_response(raw: TenraiAnimeSearchResponse) -> list[AnimeSearchResult]:
-    """Convert a ``TenraiAnimeSearchResponse`` into ``SearchResult`` items."""
-    mapped = (map_search_item(item) for item in raw.data)
-    return [result for result in mapped if result is not None]
+def map_search_response(response: TenraiAnimeSearchResponse) -> list[AnimeSearchResult]:
+    """Convert a ``TenraiAnimeSearchResponse`` into ``AnimeSearchPage`` items."""
+    results = [mapped for item in response.data if (mapped := map_search_item(item)) is not None]
+
+    return AnimeSearchPage(pagination=_map_pagination(response.pagination), results=results)
 
 
 # ---------- Details ----------
