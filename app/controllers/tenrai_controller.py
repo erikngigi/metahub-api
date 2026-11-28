@@ -14,8 +14,7 @@ from app.api.deps import (
 from app.models.domain.anime import (
     DEFAULT_EPISODE_ORDER_BY,
     DEFAULT_SORT,
-    AnimeEpisodesFormattedResponse,
-    AnimeEpisodesItemResponse,
+    AnimeEpisodesPage,
     AnimeSearchPage,
 )
 from app.providers.base import BaseAnimeProvider
@@ -31,27 +30,19 @@ async def search_anime(
     provider: BaseAnimeProvider = Depends(get_anime_provider),
 ) -> AnimeSearchPage:
     """Search anime title via the configured anime provider."""
+
     return await provider.search(params.title, anime_type=params.anime_type, type_exclude=params.type_exclude)
 
 
-@router.get("/{mal_id}/episodes", response_model=AnimeEpisodesItemResponse)
+@router.get("/{mal_id}/episodes", response_model=AnimeEpisodesPage)
 async def get_anime_episodes(
-    mal_id: int,
-    provider: BaseAnimeProvider = Depends(get_anime_provider),
-) -> AnimeEpisodesItemResponse:
-    """Fetch episodes for a specific anime ID via the configured anime provider."""
-    return await provider.get_anime_episodes(mal_id=mal_id)
-
-
-@router.get("/{mal_id}/formatted_episodes", response_model=AnimeEpisodesFormattedResponse)
-async def get_formatted_anime_episodes(
     mal_id: int,
     params: AnimeEpisodesParams = Depends(get_anime_episodes_params),
     provider: BaseAnimeProvider = Depends(get_anime_provider),
-) -> AnimeEpisodesFormattedResponse:
-    """Fetch formatted episodes for a specific anime ID via the configued anime provider."""
+) -> AnimeEpisodesPage:
+    """Fetch episodes for a specific anime ID via the configured anime provider."""
 
-    return await provider.get_formatted_anime_episodes(
+    return await provider.get_anime_episodes(
         mal_id,
         page=params.page,
         filler=params.filler,

@@ -74,7 +74,7 @@ class SearchPagination(BaseModel):
 
 
 class AnimeSearchQuery(BaseModel):
-    """Internal representation of anime search arguments and query params."""
+    """Query parameters for searching anime titles."""
 
     title: str
     anime_type: AnimeType | None = None
@@ -82,11 +82,11 @@ class AnimeSearchQuery(BaseModel):
     page: int | None = None
     limit: int = DEFAULT_PAGE_SIZE
     order_by: str | None = DEFAULT_SEARCH_ORDER_BY
-    sort: str | None = None
+    sort: str | None = DEFAULT_SORT
     extra: dict[str, Any] = Field(default_factory=dict)
 
     def to_params(self) -> dict[str, Any]:
-        """Convert the query fields into HTTP query parameters."""
+        """Serialize query fields into HTTP query parameters."""
         params: dict[str, Any] = {
             "q": self.title,
             "include_adult": "false",
@@ -109,7 +109,7 @@ class AnimeSearchQuery(BaseModel):
 
 
 class AnimeEpisodesQuery(BaseModel):
-    """Internal representation of anime episodes search arguments and query params."""
+    """Filter and pagination parameters for fetching anime episodes."""
 
     filler: bool | None = None
     recap: bool | None = None
@@ -118,7 +118,7 @@ class AnimeEpisodesQuery(BaseModel):
     page: int | None = None
 
     def to_params(self) -> dict[str, Any]:
-        """Convert the query fields into HTTP query parameters."""
+        """Serialize active episode filter and pagination parameters."""
         params: dict[str, Any] = {
             "page": self.page,
             "filler": self.filler,
@@ -131,7 +131,7 @@ class AnimeEpisodesQuery(BaseModel):
 
 
 class AnimeSearchResult(BaseModel):
-    """Lightweight candidate match from an anime title search."""
+    """Summary anime record returned from a title search."""
 
     source: str
     source_id: str | int
@@ -144,56 +144,42 @@ class AnimeSearchResult(BaseModel):
 
 
 class AnimeSearchPage(BaseModel):
-    """Paginated search results returned by a search query."""
+    """Paginated anime search results."""
 
     pagination: SearchPagination | None = None
     results: list[AnimeSearchResult] = Field(default_factory=list)
 
 
 class AnimeEpisodePagination(BaseModel):
-    """Pagination metadata for an anime episode search response."""
+    """Pagination metadata for an anime episode listing."""
 
     last_visible_page: int | None = None
     has_next_page: bool = False
 
 
-class AnimeEpisodeItem(BaseModel):
-    """Full domain model for an anime title (series, movie, OVA, ONA, special, etc.)."""
+class AnimeEpisode(BaseModel):
+    """Domain representation of a single anime episode."""
 
     # --- Provenance ---
     source: str
-    episode_mal_id: str | int
 
     # --- Titles ---
-    title: str
-    alternative_title: str | None = None
+    anime_title: str
+    episode_title: str
+    romanized_title: str | None = None
+    episode_mal_id: str | int
 
-    # --- Classification & Schedule ---
+    # --- Schedule & Flags ---
     aired: str
     is_filler: bool | None = None
     is_recap: bool | None = None
 
-    # --- Descriptive Data ---
+    # --- Summary ---
     synopsis: str | None = None
 
 
-class AnimeEpisodesItemResponse(BaseModel):
-    """An anime title paired with its known episodes."""
+class AnimeEpisodesPage(BaseModel):
+    """Paginated list of anime episodes."""
 
     pagination: AnimeEpisodePagination
-    results: list[AnimeEpisodeItem] = Field(default_factory=list)
-
-
-class AnimeEpisodesFormatted(BaseModel):
-    """Formatted Anime Episodes names"""
-
-    anime_title: str
-    episode_number: str
-    anime_episode_title: str
-
-
-class AnimeEpisodesFormattedResponse(BaseModel):
-    """Paginatined list of Formatted Anime Episodes names"""
-
-    pagination: AnimeEpisodePagination
-    results: list[AnimeEpisodesFormatted] = Field(default_factory=list)
+    results: list[AnimeEpisode] = Field(default_factory=list)

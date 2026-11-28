@@ -13,11 +13,9 @@ from app.exceptions.errors import ProviderBadResponse
 from app.models.domain.anime import (
     DEFAULT_PAGE_SIZE,
     AiringSeason,
-    AnimeEpisodeItem,
+    AnimeEpisode,
     AnimeEpisodePagination,
-    AnimeEpisodesFormatted,
-    AnimeEpisodesFormattedResponse,
-    AnimeEpisodesItemResponse,
+    AnimeEpisodesPage,
     AnimeSearchPage,
     AnimeSearchResult,
     AnimeStatus,
@@ -283,24 +281,26 @@ def map_search_response(response: TenraiAnimeSearchResponse) -> AnimeSearchPage:
 # ---------- Anime Episode Details ----------
 
 
-def map_anime_episodes(raw: TenraiAnimeEpisodeItem) -> AnimeEpisodeItem | None:
+def map_anime_episodes(raw: TenraiAnimeEpisodeItem, anime_title: str, last_visible_page: int) -> AnimeEpisode | None:
     """Convert one raw anime episode search item into a ``AnimeSearchResult``, or ``None``."""
 
-    title = _pick_episode_title(raw)
+    clean_anime_title = _clean(anime_title)
 
-    if not title:
-        return None
+    episode_title = _pick_episode_title(raw)
 
     episode_aired_date = _parse_date(raw.aired)
 
-    if episode_aired_date is None:
+    padded_episode_number = _format_episode_number(raw.mal_id, last_visible_page=last_visible_page)
+
+    if not clean_anime_title or not episode_title or episode_aired_date is None or padded_episode_number is None:
         return None
 
-    return AnimeEpisodeItem(
+    return AnimeEpisode(
         source=PROVIDER_NAME,
-        episode_mal_id=int(raw.mal_id),
-        title=title,
-        alternative_title=_clean(raw.title_romanji),
+        anime_title=anime_title,
+        episode_title=episode_title,
+        romanized_title=_clean(raw.title_romanji),
+        episode_mal_id=padded_episode_number,
         aired=str(episode_aired_date),
         is_filler=bool(raw.filler),
         is_recap=bool(raw.recap),
@@ -308,54 +308,20 @@ def map_anime_episodes(raw: TenraiAnimeEpisodeItem) -> AnimeEpisodeItem | None:
     )
 
 
-def map_anime_episodes_response(response: TenraiAnimeEpisodesResponse) -> AnimeEpisodesItemResponse:
-    """Convert a ``TenraiAnimeEpisodesResponse`` into ``AnimeEpisodesItemResponse`` items."""
-
-    results = [mapped for item in response.data if (mapped := map_anime_episodes(item)) is not None]
-
-    return AnimeEpisodesItemResponse(
-        pagination=_map_anime_episodes_pagination(response.pagination),
-        results=results,
-    )
-
-
-def map_anime_episode_names(
-    anime_title: str, episode_item: TenraiAnimeEpisodeItem, last_visible_page: int | None = None
-) -> AnimeEpisodesFormatted | None:
-    """Build an episode entry with a zero-padded ``episode_number``."""
-
-    clean_anime_title = _clean(anime_title)
-
-    if not clean_anime_title:
-        return None
-
-    padded_episode_number = _format_episode_number(episode_item.mal_id, last_visible_page=last_visible_page)
-
-    if padded_episode_number is None:
-        return None
-
-    return AnimeEpisodesFormatted(
-        anime_title=clean_anime_title,
-        episode_number=padded_episode_number,
-        anime_episode_title=_pick_episode_title(episode_item),
-    )
-
-
-def map_anime_episode_names_response(
-    response: TenraiAnimeEpisodesResponse, anime_title: str
-) -> AnimeEpisodesFormattedResponse:
-    """Convert a ``TenraiAnimeEpisodesResponse`` into ``AnimeEpisodesFormattedResponse`` items."""
+def map_anime_episodes_response(response: TenraiAnimeEpisodesResponse, anime_title: str) -> AnimeEpisodesPage:
+    """Convert a ``TenraiAnimeEpisodesResponse`` into ``AnimeEpisodesPage`` items."""
 
     pagination = _map_anime_episodes_pagination(response.pagination)
+
     last_page = pagination.last_visible_page
 
     results = [
         mapped
         for item in response.data
-        if (mapped := map_anime_episode_names(anime_title, item, last_visible_page=last_page)) is not None
+        if (mapped := map_anime_episodes(item, anime_title, last_visible_page=last_page)) is not None
     ]
 
-    return AnimeEpisodesFormattedResponse(
+    return AnimeEpisodesPage(
         pagination=pagination,
         results=results,
     )

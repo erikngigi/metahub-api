@@ -5,8 +5,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 from app.models.domain.anime import (
-    AnimeEpisodesFormattedResponse,
-    AnimeEpisodesItemResponse,
+    AnimeEpisodesPage,
     AnimeSearchResult,
     AnimeType,
 )
@@ -66,13 +65,7 @@ class BaseAnimeProvider(ABC):
         ...
 
     @abstractmethod
-    async def get_anime_episodes(self, mal_id: int) -> AnimeEpisodesItemResponse:
+    async def get_anime_episodes(self, mal_id: int) -> AnimeEpisodesPage:
         """Fetch episodes for an anime title by it provider/MAL identifier."""
-
-        ...
-
-    @abstractmethod
-    async def get_formatted_anime_episodes(self, mal_id: int) -> AnimeEpisodesFormattedResponse:
-        """Fetch a formatted list of episodes for an anime title by it provider/MAL identifier."""
 
         ...

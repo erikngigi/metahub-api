@@ -30,8 +30,7 @@ from app.models.domain.anime import (
     DEFAULT_PAGE_SIZE,
     DEFAULT_SEARCH_ORDER_BY,
     DEFAULT_SORT,
-    AnimeEpisodesFormattedResponse,
-    AnimeEpisodesItemResponse,
+    AnimeEpisodesPage,
     AnimeEpisodesQuery,
     AnimeSearchPage,
     AnimeSearchQuery,
@@ -112,21 +111,15 @@ class TenraiProvider(BaseProvider):
 
         return results
 
-    async def get_anime_episodes(self, mal_id: int) -> AnimeEpisodesItemResponse:
-        """Fetch episodes for a given Tenrai/MAL anime identifier."""
-        data = await self._fetch(f"/anime/{mal_id}/episodes")
-        raw = await self._validate(TenraiAnimeEpisodesResponse, data, "get_anime_episodes")
-        return tenrai_mapper.map_anime_episodes_response(raw)
-
-    async def get_formatted_anime_episodes(
+    async def get_anime_episodes(
         self,
         mal_id: int,
-        page: int,
+        page: int | None = 1,
         filler: bool | None = None,
         recap: bool | None = None,
         order_by: str | None = DEFAULT_EPISODE_ORDER_BY,
         sort: str | None = DEFAULT_SORT,
-    ) -> AnimeEpisodesFormattedResponse:
+    ) -> AnimeEpisodesPage:
         """Fetch a formatted list of episodes for a given Tenrai/MAL anime identifier."""
 
         query = AnimeEpisodesQuery(
@@ -150,7 +143,7 @@ class TenraiProvider(BaseProvider):
         if not anime_title:
             raise ProviderBadResponse(self.name, "anime has no usable title")
 
-        return tenrai_mapper.map_anime_episode_names_response(episodes_raw, anime_title)
+        return tenrai_mapper.map_anime_episodes_response(episodes_raw, anime_title)
 
     async def get_details(self, provider_id: str):
         """Fetch full anime details for a provider-specific identifier."""
