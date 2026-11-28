@@ -8,7 +8,7 @@ on:
     paths:
       - "Dockerfile"
       - "deploy/**"
-      - "github/workflows/deploy.yml"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
     inputs:
       tags:
