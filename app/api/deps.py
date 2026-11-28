@@ -7,7 +7,7 @@ from fastapi import Depends, Query, Request
 
 from app.core.http_client import HttpClient
 from app.exceptions.errors import ProviderNotFound
-from app.models.domain.anime import AnimeType
+from app.models.domain.anime import DEFAULT_EPISODE_ORDER_BY, DEFAULT_SORT, AnimeType
 from app.models.domain.media import MediaType
 from app.providers.base import BaseProvider
 from app.validators.common import MAX_QUERY_LENGTH, sanitize_query, validate_year
@@ -77,6 +77,28 @@ def get_anime_search_params(
         anime_type=anime_type,
         type_exclude=type_exclude,
     )
+
+
+@dataclass(frozen=True)
+class AnimeEpisodesParams:
+    """Validated query parameters for anime episode endpoints."""
+
+    page: int | None
+    filler: bool | None
+    recap: bool | None
+    order_by: str | None
+    sort: str | None
+
+
+def get_anime_episodes_params(
+    page: Annotated[int | None, Query()] = None,
+    filler: Annotated[bool | None, Query()] = None,
+    recap: Annotated[bool | None, Query()] = None,
+    sort: Annotated[str, Query()] = DEFAULT_SORT,
+    order_by: Annotated[str, Query()] = DEFAULT_EPISODE_ORDER_BY,
+) -> AnimeEpisodesParams:
+    """Dependency for anime episodes endpoints."""
+    return AnimeEpisodesParams(page=page, filler=filler, recap=recap, sort=sort, order_by=order_by)
 
 
 def get_provider(provider: str, providers: list[BaseProvider] = Depends(get_providers)) -> BaseProvider:

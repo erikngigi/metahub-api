@@ -18,8 +18,9 @@ from pydantic import BaseModel, Field
 
 DEFAULT_PAGE_SIZE = 100
 DEFAULT_SORT = "asc"
-DEFAULT_ORDER_BY = "mal_id"
+DEFAULT_SEARCH_ORDER_BY = "mal_id"
 DEFAULT_TYPE_EXCLUDE = "special,ona,music,cm,pv,tv_special"
+DEFAULT_EPISODE_ORDER_BY = "mal_id"
 
 
 class AnimeType(str, Enum):
@@ -80,7 +81,7 @@ class AnimeSearchQuery(BaseModel):
     type_exclude: Sequence[AnimeType | str] | None = None
     page: int | None = None
     limit: int = DEFAULT_PAGE_SIZE
-    order_by: str | None = DEFAULT_ORDER_BY
+    order_by: str | None = DEFAULT_SEARCH_ORDER_BY
     sort: str | None = None
     extra: dict[str, Any] = Field(default_factory=dict)
 
@@ -104,6 +105,28 @@ class AnimeSearchQuery(BaseModel):
             params["order_by"] = self.order_by
         if self.sort:
             params["sort"] = self.sort
+        return params
+
+
+class AnimeEpisodesQuery(BaseModel):
+    """Internal representation of anime episodes search arguments and query params."""
+
+    filler: bool | None = None
+    recap: bool | None = None
+    order_by: str | None = DEFAULT_EPISODE_ORDER_BY
+    sort: str | None = DEFAULT_SORT
+    page: int | None = None
+
+    def to_params(self) -> dict[str, Any]:
+        """Convert the query fields into HTTP query parameters."""
+        params: dict[str, Any] = {
+            "page": self.page,
+            "filler": self.filler,
+            "recap": self.recap,
+            "order_by": self.order_by,
+            "sort": self.sort,
+        }
+
         return params
 
 
@@ -159,3 +182,18 @@ class AnimeEpisodesItemResponse(BaseModel):
 
     pagination: AnimeEpisodePagination
     results: list[AnimeEpisodeItem] = Field(default_factory=list)
+
+
+class AnimeEpisodesFormatted(BaseModel):
+    """Formatted Anime Episodes names"""
+
+    anime_title: str
+    episode_number: str
+    anime_episode_title: str
+
+
+class AnimeEpisodesFormattedResponse(BaseModel):
+    """Paginatined list of Formatted Anime Episodes names"""
+
+    pagination: AnimeEpisodePagination
+    results: list[AnimeEpisodesFormatted] = Field(default_factory=list)

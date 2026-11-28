@@ -132,6 +132,12 @@ class TenraiAnimeSearchResponse(TenraiModel):
     data: list[TenraiAnimeSearchItem] = Field(default_factory=list)
 
 
+class TenraiAnimeResponse(TenraiModel):
+    """Top-level response envelope for a single Tenrai anime (data is one object)."""
+
+    data: TenraiAnimeSearchItem
+
+
 class TenraiEpisodePagination(BaseModel):
     """Pagination metadata returned by Tenrai episode search endpoints."""
 

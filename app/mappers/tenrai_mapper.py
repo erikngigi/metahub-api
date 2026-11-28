@@ -11,9 +11,12 @@ from datetime import date, datetime
 
 from app.exceptions.errors import ProviderBadResponse
 from app.models.domain.anime import (
+    DEFAULT_PAGE_SIZE,
     AiringSeason,
     AnimeEpisodeItem,
     AnimeEpisodePagination,
+    AnimeEpisodesFormatted,
+    AnimeEpisodesFormattedResponse,
     AnimeEpisodesItemResponse,
     AnimeSearchPage,
     AnimeSearchResult,
@@ -189,6 +192,61 @@ def _map_search_pagination(pagination: TenraiPagination | None) -> SearchPaginat
     )
 
 
+def _anime_episodes_formatted_listing(title: str, episode_number: int, episode_name: str | None) -> str | None:
+    """Pair the anime title with one episode's number and title, with no formatting."""
+
+    clean_anime_title = _clean(title)
+
+    if not clean_anime_title:
+        return None
+
+    return AnimeEpisodesFormatted(
+        anime_title=clean_anime_title,
+        episode_number=episode_number,
+        anime_episode_title=_pick_episode_title(),
+    )
+
+
+def _map_anime_episodes_pagination(pagination: TenraiEpisodePagination | None) -> AnimeEpisodePagination:
+    """Convert raw ``TenraiEpisodePagination`` into ``AnimeEpisodePagination``."""
+    if pagination is None:
+        return AnimeEpisodePagination()
+
+    return AnimeEpisodePagination(
+        last_visible_page=pagination.last_visible_page,
+        has_next_page=bool(pagination.has_next_page),
+    )
+
+
+def _estimated_max_episodes(last_visible_page: int | None, page_size: int = DEFAULT_PAGE_SIZE) -> int | None:
+    """Estimate maximum possible episodes from ``last_visisble_page`` and ``page_size``."""
+    if last_visible_page is None or last_visible_page < 1 or page_size < 1:
+        return None
+    return last_visible_page * page_size
+
+
+def _episode_pad_width(last_visible_page: int | None, page_size: int = DEFAULT_PAGE_SIZE, min_width: int = 1) -> None:
+    """Determine zero-padding width based on estimated episode count.
+
+    For ``last_visible_page=12`` and ``page_size=100`` (1,200 max / 1,100+
+    episodes), returns ``4`` so episode numbers format as ``0001``, ``0002``, etc."""
+
+    estimated_max = _estimated_max_episodes(last_visible_page, page_size)
+    if estimated_max is None or estimated_max <= page_size:
+        return min_width
+    return max(min_width, len(str(estimated_max)))
+
+
+def _format_episode_number(
+    episode_number: int | None, last_visible_page: int | None, page_size: int = DEFAULT_PAGE_SIZE, min_width: int = 1
+) -> str | None:
+    """Zero-pad ``episode_number`` according to the series' estimated episode count."""
+    if episode_number is None:
+        return None
+    width = _episode_pad_width(last_visible_page, page_size=page_size, min_width=min_width)
+    return f"{episode_number:0{width}d}"
+
+
 # ---------- Search ----------
 
 
@@ -225,17 +283,6 @@ def map_search_response(response: TenraiAnimeSearchResponse) -> AnimeSearchPage:
 # ---------- Anime Episode Details ----------
 
 
-def _map_anime_episodes_pagination(pagination: TenraiEpisodePagination | None) -> AnimeEpisodePagination:
-    """Convert raw ``TenraiEpisodePagination`` into ``AnimeEpisodePagination``."""
-    if pagination is None:
-        return AnimeEpisodePagination()
-
-    return AnimeEpisodePagination(
-        last_visible_page=pagination.last_visible_page,
-        has_next_page=bool(pagination.has_next_page),
-    )
-
-
 def map_anime_episodes(raw: TenraiAnimeEpisodeItem) -> AnimeEpisodeItem | None:
     """Convert one raw anime episode search item into a ``AnimeSearchResult``, or ``None``."""
 
@@ -268,5 +315,47 @@ def map_anime_episodes_response(response: TenraiAnimeEpisodesResponse) -> AnimeE
 
     return AnimeEpisodesItemResponse(
         pagination=_map_anime_episodes_pagination(response.pagination),
+        results=results,
+    )
+
+
+def map_anime_episode_names(
+    anime_title: str, episode_item: TenraiAnimeEpisodeItem, last_visible_page: int | None = None
+) -> AnimeEpisodesFormatted | None:
+    """Build an episode entry with a zero-padded ``episode_number``."""
+
+    clean_anime_title = _clean(anime_title)
+
+    if not clean_anime_title:
+        return None
+
+    padded_episode_number = _format_episode_number(episode_item.mal_id, last_visible_page=last_visible_page)
+
+    if padded_episode_number is None:
+        return None
+
+    return AnimeEpisodesFormatted(
+        anime_title=clean_anime_title,
+        episode_number=padded_episode_number,
+        anime_episode_title=_pick_episode_title(episode_item),
+    )
+
+
+def map_anime_episode_names_response(
+    response: TenraiAnimeEpisodesResponse, anime_title: str
+) -> AnimeEpisodesFormattedResponse:
+    """Convert a ``TenraiAnimeEpisodesResponse`` into ``AnimeEpisodesFormattedResponse`` items."""
+
+    pagination = _map_anime_episodes_pagination(response.pagination)
+    last_page = pagination.last_visible_page
+
+    results = [
+        mapped
+        for item in response.data
+        if (mapped := map_anime_episode_names(anime_title, item, last_visible_page=last_page)) is not None
+    ]
+
+    return AnimeEpisodesFormattedResponse(
+        pagination=pagination,
         results=results,
     )

@@ -4,8 +4,20 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 
-from app.api.deps import AnimeSearchParams, get_anime_search_params, make_provider_getter
-from app.models.domain.anime import AnimeEpisodesItemResponse, AnimeSearchPage
+from app.api.deps import (
+    AnimeEpisodesParams,
+    AnimeSearchParams,
+    get_anime_episodes_params,
+    get_anime_search_params,
+    make_provider_getter,
+)
+from app.models.domain.anime import (
+    DEFAULT_EPISODE_ORDER_BY,
+    DEFAULT_SORT,
+    AnimeEpisodesFormattedResponse,
+    AnimeEpisodesItemResponse,
+    AnimeSearchPage,
+)
 from app.providers.base import BaseAnimeProvider
 
 router = APIRouter(prefix="/tenrai", tags=["Tenrai"])
@@ -29,3 +41,21 @@ async def get_anime_episodes(
 ) -> AnimeEpisodesItemResponse:
     """Fetch episodes for a specific anime ID via the configured anime provider."""
     return await provider.get_anime_episodes(mal_id=mal_id)
+
+
+@router.get("/{mal_id}/formatted_episodes", response_model=AnimeEpisodesFormattedResponse)
+async def get_formatted_anime_episodes(
+    mal_id: int,
+    params: AnimeEpisodesParams = Depends(get_anime_episodes_params),
+    provider: BaseAnimeProvider = Depends(get_anime_provider),
+) -> AnimeEpisodesFormattedResponse:
+    """Fetch formatted episodes for a specific anime ID via the configued anime provider."""
+
+    return await provider.get_formatted_anime_episodes(
+        mal_id,
+        page=params.page,
+        filler=params.filler,
+        recap=params.recap,
+        order_by=params.order_by,
+        sort=params.sort,
+    )
