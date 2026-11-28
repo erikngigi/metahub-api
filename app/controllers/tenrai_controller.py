@@ -29,7 +29,7 @@ async def search_anime(
     params: AnimeSearchParams = Depends(get_anime_search_params),
     provider: BaseAnimeProvider = Depends(get_anime_provider),
 ) -> AnimeSearchPage:
-    """Search anime title via the configured anime provider."""
+    """Search for anime title using Tenrai Anime API."""
 
     return await provider.search(params.title, anime_type=params.anime_type, type_exclude=params.type_exclude)
 
@@ -40,10 +40,10 @@ async def get_anime_episodes(
     params: AnimeEpisodesParams = Depends(get_anime_episodes_params),
     provider: BaseAnimeProvider = Depends(get_anime_provider),
 ) -> AnimeEpisodesPage:
-    """Fetch episodes for a specific anime ID via the configured anime provider."""
+    """Get the episodes of an Anime using Tenrai Anime API."""
 
     return await provider.get_anime_episodes(
-        mal_id,
+        mal_id=mal_id,
         page=params.page,
         filler=params.filler,
         recap=params.recap,

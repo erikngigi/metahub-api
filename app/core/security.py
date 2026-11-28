@@ -8,9 +8,9 @@ from fastapi.security import APIKeyHeader
 from app.core.config import Settings, get_settings
 
 _api_key_header = APIKeyHeader(
-    name="X-API-Key",
+    name="TagEditor-Development-Key",
     auto_error=False,  # we raise our own error for a consistent message
-    description="API key issued to the desktop client",
+    description="Development API key for TagEditor.",
 )
 
 
