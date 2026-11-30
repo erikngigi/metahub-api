@@ -1,8 +1,8 @@
 services:
   api:
     # Image published by the GitHub Actions workflow to Github Container Registry.
-    image: ghcr.io/erikngigi/tageditor:latest
-    container_name: tageditor
+    image: ghcr.io/erikngigi/metahub:latest
+    container_name: metahub
     # Automatically restart after crashes or VPS reboots unless explicitly stopped.
     restart: unless-stopped
     # Load runtime secrets and environment variables from a local `.env` file on the VPS

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     )
 
     # --- App ---
-    app_name: str = "TagEditor"
+    app_name: str = "Metahub"
     environment: Literal["development", "staging", "production"] = "development"
 
     # --- Logging ---

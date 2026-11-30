@@ -8,9 +8,9 @@ from fastapi.security import APIKeyHeader
 from app.core.config import Settings, get_settings
 
 _api_key_header = APIKeyHeader(
-    name="TagEditor-Development-Key",
+    name="Metahub",
     auto_error=False,  # we raise our own error for a consistent message
-    description="Development API key for TagEditor.",
+    description="Development API key for Metahub.",
 )
 
 
