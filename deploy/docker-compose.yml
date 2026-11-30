@@ -8,16 +8,26 @@ services:
     # Load runtime secrets and environment variables from a local `.env` file on the VPS
     env_file:
       - ../.env.development
-    environment:
-      HOST: 0.0.0.0
-      PORT: 8000
     # Bind to loopback only so a reverse proxy handles external traffic
     ports:
       - "127.0.0.1:8000:8000"
     # Periodically verify the service responds before marking it healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',
+          timeout=5)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 15s
+    # Prevent logs from filing the VPS disk
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Hardening
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
