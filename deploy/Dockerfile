@@ -4,7 +4,7 @@
 FROM python:3.14-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONNUNBUFFERED=1 \
+    PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -38,4 +38,4 @@ USER appuser
 EXPOSE 8000
 
 # Execute the application entrypoint directly via Python.
-CMD ["python", "app/main.py"]
+CMD ["sh", "-c", "exec python -m uvicorn app.main:app --host ${HOST:-0.0.0.0} --port ${PORT:-8000}"]

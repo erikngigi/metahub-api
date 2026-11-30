@@ -1,0 +1,23 @@
+services:
+  api:
+    # Image published by the GitHub Actions workflow to Github Container Registry.
+    image: ghcr.io/erikngigi/tageditor:latest
+    container_name: tageditor
+    # Automatically restart after crashes or VPS reboots unless explicitly stopped.
+    restart: unless-stopped
+    # Load runtime secrets and environment variables from a local `.env` file on the VPS
+    env_file:
+      - ../.env.development
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+    # Bind to loopback only so a reverse proxy handles external traffic
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Periodically verify the service responds before marking it healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
