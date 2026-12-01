@@ -23,7 +23,7 @@ from app.core.config import Settings
 from app.core.http_client import HttpClient
 from app.exceptions.errors import ProviderAuthError, ProviderBadResponse, ProviderNotFound
 from app.mappers import tmdb_mapper
-from app.models.domain.media import Media, MediaType, Movie, Series
+from app.models.domain.media import Media, MediaType, Movie, SeasonSummary, Series
 from app.models.domain.search_result import SearchResult
 from app.models.domain.season import SeasonDetailsResponse
 from app.models.raw.tmdb import (
@@ -136,11 +136,16 @@ class TmdbProvider(BaseProvider):
 
     # ---------- Details: shows ----------
 
-    async def get_show(self, show_id: int) -> Series:
+    async def get_show(self, show_id: int, *, exclude_special_seasons: bool = False) -> Series:
         """Fetch full details for one TV show.
 
         Calls ``GET /tv/{show_id}?append_to_response=external_ids``. The extra
         parameter is what supplies the IMDb ID, which TMDB omits by default.
+
+        Args:
+            show_id: TMDB show ID.
+            exclude_special_seasons: When ``True``, omit seasons whose name contains
+            ``"special"`` (case-insensitive).
 
         Raises:
             ProviderNotFound: TMDB has no such show.
@@ -149,10 +154,20 @@ class TmdbProvider(BaseProvider):
         data = await self._fetch(f"/tv/{show_id}", {"append_to_response": "external_ids"})
         raw = self._validate(TmdbTvDetails, data, "tv details")
         try:
-            return tmdb_mapper.map_tv(raw)
+            series = tmdb_mapper.map_tv(raw)
         except ValidationError as exc:
             self._log_domain_error(exc)
             raise ProviderBadResponse(self.name, "show failed domain validation") from exc
+
+        if exclude_special_seasons:
+            filtered_seasons: list[SeasonSummary] = []
+            for season in series.seasons:
+                if season.name and "specials" in season.name.casefold():
+                    continue
+                filtered_seasons.append(season)
+            series = series.model_copy(update={"seasons": filtered_seasons})
+
+        return series
 
     async def get_show_season(self, show_id: int, season: int) -> SeasonDetailsResponse:
         """Fetch one season of a TV show, with its episode list.

@@ -85,10 +85,11 @@ async def get_movie(
 )
 async def get_show(
     show_id: ShowId,
+    exclude_special_seasons: bool = False,
     provider: TmdbProvider = Depends(get_tmdb),
 ) -> Series:
     """Return full details for one **TV show**: status, season and episode counts, poster and IMDb ID."""
-    return await provider.get_show(show_id)
+    return await provider.get_show(show_id, exclude_special_seasons=exclude_special_seasons)
 
 
 @router.get(
