@@ -6,6 +6,8 @@ import sys
 
 from app.core.config import Settings
 
+TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+
 
 class JsonFormatter(logging.Formatter):
     """Format log records as single-line JSON objects."""
@@ -13,7 +15,7 @@ class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         """Serialize a ``LogRecord`` into a JSON string, including formatted exceptions."""
         payload = {
-            "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "time": self.formatTime(record, TIME_FORMAT),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -29,7 +31,12 @@ def setup_logging(settings: Settings) -> None:
     if settings.log_json:
         handler.setFormatter(JsonFormatter())
     else:
-        handler.setFormatter(logging.Formatter("%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"))
+        handler.setFormatter(
+            logging.Formatter(
+                "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+                datefmt=TIME_FORMAT,
+            )
+        )
 
     root = logging.getLogger()
     root.handlers.clear()
