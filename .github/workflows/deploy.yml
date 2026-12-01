@@ -9,6 +9,7 @@ on:
       - "Dockerfile"
       - "deploy/**"
       - ".github/workflows/deploy.yml"
+      - "app/**"
   workflow_dispatch:
     inputs:
       tags:
